@@ -1,0 +1,12 @@
+# Configuration file for the custom DevOps toolchain
+
+[vm.ovmf]
+code_path = "/nix/store/aj5xpqdgdb0s1vh9bk1qc760aq96fzlw-OVMF-202411-fd/FV/OVMF_CODE.fd"
+vars_path = "/nix/store/aj5xpqdgdb0s1vh9bk1qc760aq96fzlw-OVMF-202411-fd/FV/OVMF_VARS.fd"
+
+[[machines]]
+name = "dev"
+dangerous = false
+
+host = "localhost"
+port = 22220
