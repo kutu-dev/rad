@@ -15,7 +15,7 @@ in {
 
     rad.boot = {
       enable = true;
-      privateDiskPath = "/dev/sda";
+      primaryDiskPath = "/dev/sda";
     };
 
     facter.reportPath = ./hardware + "/${config.networking.hostName}.facter.json";

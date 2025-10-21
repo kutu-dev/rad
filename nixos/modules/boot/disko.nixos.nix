@@ -102,6 +102,7 @@ in {
 
       content = {
         type = "gpt";
+        
         partitions = {
           inherit esp;
           inherit xbootldr;

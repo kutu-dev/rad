@@ -23,17 +23,15 @@ in {
     };
   };
 
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf (lib.traceValSeq cfg.enable) {
     # Let's only allow enabling all this modules together as they depend on
     # each other
 
-    rad.boot._bootloader.enable = true;
-    rad.boot._initrd.enable = true;
-    rad.boot._persistence.enable = true;
+    rad.boot._bootloader.enable = (lib.traceVal true);
+    #rad.boot._initrd.enable = true;
+    #rad.boot._persistence.enable = true;
 
-    rad.boot._disko = {
-      enable = true;
-      primaryDiskPath = cfg.primaryDiskPath;
-    };
+    #rad.boot._disko.enable = true;
+    #rad.boot._disko.primaryDiskPath = cfg.primaryDiskPath;
   };
 }

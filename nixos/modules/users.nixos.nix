@@ -20,5 +20,6 @@ in {
     };
 
     users.groups.main = {};
+    rad.ssh.users = ["main"];
   };
 }

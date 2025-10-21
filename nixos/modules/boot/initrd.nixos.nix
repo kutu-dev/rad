@@ -9,12 +9,15 @@ in {
 
   config = lib.mkIf cfg.enable {
     boot.initrd = {
-      enable = true;
       supportedFilesystems = ["btrfs"];
 
       postResumeCommands = lib.mkAfter ''
         mkdir -p /mnt
         mount -o subvol=/ /dev/disk/by-label/root-btrfs /mnt
+
+        # NOTE: Deleting a btrfs subvolume is instantaneous,
+        #       see `btrfs-subvolume(8)` man page:
+        #         <https://www.man7.org/linux/man-pages/man8/btrfs-subvolume.8.html>
 
         btrfs subvolume delete --recursive /mnt/@
         btrfs subvolume create /mnt/@
