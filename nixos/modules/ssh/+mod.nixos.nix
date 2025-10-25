@@ -33,7 +33,7 @@ in {
 
     users.users = lib.genAttrs cfg.users (_user: {
       openssh.authorizedKeys.keyFiles = [
-        ./keys.ssh.pub
+        ../../../secrets/keys.ssh.pub
       ];
     });
   };

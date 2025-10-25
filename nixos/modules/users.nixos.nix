@@ -12,8 +12,7 @@ in {
       enable = true;
       isNormalUser = true;
 
-      # TODO(IMPROVE): Change this with Nix SOPS
-      password = "110107";
+      hashedPasswordFile = config.sops.secrets.mainUserHashedPassword.path;
 
       group = "main";
       extraGroups = ["wheel"];

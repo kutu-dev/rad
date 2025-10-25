@@ -23,6 +23,7 @@ in {
 
       files = [
         "/etc/machine-id"
+        "/etc/key.age.priv"
       ];
     };
   };

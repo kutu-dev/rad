@@ -12,6 +12,7 @@ in {
 
     rad.packages.enable = true;
     rad.users.enable = true;
+    rad.secrets.enable = true;
 
     rad.boot = {
       enable = true;

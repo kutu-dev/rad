@@ -12,10 +12,14 @@ in {
     config.devShells.default = lib.mkIf cfg.enable (pkgs.mkShell {
       nativeBuildInputs = with pkgs; [
         nil
+        nixd
         alejandra
 
         nixos-rebuild
         nixos-anywhere
+
+        sops
+        ssh-to-age
       ];
     });
   });

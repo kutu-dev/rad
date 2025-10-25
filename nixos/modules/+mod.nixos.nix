@@ -8,5 +8,6 @@
     ./sudo.nixos.nix
     ./packages.nixos.nix
     ./users.nixos.nix
+    ./secrets.nixos.nix
   ];
 }

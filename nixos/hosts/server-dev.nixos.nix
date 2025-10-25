@@ -10,5 +10,7 @@ in {
   config = lib.mkIf cfg.enable {
     rad.hosts.server.base.enable = true;
     networking.hostName = "dev";
+
+    facter.reportPath = ./hardware/dev.facter.json;
   };
 }

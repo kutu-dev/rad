@@ -1,2 +1,6 @@
 /result
 /target
+/vm
+
+*.priv
+*.dec.*

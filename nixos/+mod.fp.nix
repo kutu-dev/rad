@@ -6,7 +6,7 @@
 }: let
   cfg = config.rad.nixos;
 
-  modules = [
+  commonModules = [
     ./hosts/+mod.nixos.nix
     ./modules/+mod.nixos.nix
 
@@ -19,19 +19,18 @@
   nixosSystemWithHost = host:
     inputs.nixpkgs.lib.nixosSystem {
       modules =
-        modules
-        ++ [
-          {
-            rad.hosts.${host}.enable = true;
-          }
-        ];
+        host
+        |> lib.strings.splitString "."
+        |> (x: ["rad" "hosts"] ++ x ++ ["enable"])
+        |> (path: lib.attrsets.setAttrByPath path true)
+        |> (x: commonModules ++ [x]);
     };
 in {
   options.rad.nixos.enable = lib.mkEnableOption "Enable RAD NixOS configurations flake-parts module";
 
   config.flake.nixosConfigurations = lib.mkIf cfg.enable {
-    dev = nixosSystemWithHost "dev";
-    prod = nixosSystemWithHost "prod";
+    dev = nixosSystemWithHost "server.dev";
+    prod = nixosSystemWithHost "server.prod";
 
     installer = nixosSystemWithHost "installer";
   };

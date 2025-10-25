@@ -15,8 +15,10 @@ map_self.workspace = true
 
 clap.workspace = true
 tracing.workspace = true
-cmd_lib.workspace = true
 constcat.workspace = true
 serde.workspace = true
 toml.workspace = true
 thiserror.workspace = true
+ssh-to-age.workspace = true
+rpassword.workspace = true
+duct.workspace = true

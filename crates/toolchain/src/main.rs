@@ -2,11 +2,14 @@
 
 mod config;
 mod install;
+mod secrets;
 mod vm;
 
+use std::path::{Path, PathBuf};
 use std::{env, io};
 
-use clap::{ArgMatches, Command, command};
+use clap::{ArgMatches, command};
+use map_self::MapSelfExt;
 use thiserror::Error;
 use tracing::{error, info};
 
@@ -14,7 +17,11 @@ use crate::config::Config;
 use crate::config::ConfigError;
 use crate::install::InstallError;
 
-const TMP_PATH: &str = "/tmp/dev.dobon.rad/";
+fn append_to_path(relative_path: &str, root_path: &Path) -> PathBuf {
+    root_path
+        .to_path_buf()
+        .map_self_mut(|x| x.push(relative_path))
+}
 
 fn get_matches() -> ArgMatches {
     // HACK: Force the compiler to recompile the crate when Cargo.toml changes so
@@ -24,6 +31,7 @@ fn get_matches() -> ArgMatches {
     command!()
         .subcommand(vm::get_subcommand())
         .subcommand(install::get_subcommand())
+        .subcommand(secrets::get_subcommand())
         .arg_required_else_help(true)
         .get_matches()
 }
@@ -59,6 +67,10 @@ fn run() -> Result<(), RunError> {
 
     if let Some(matches) = matches.subcommand_matches("install") {
         install::dispatch_command(matches, &config)?;
+    }
+
+    if let Some(matches) = matches.subcommand_matches("secrets") {
+        secrets::dispatch_command(matches, &config)?;
     }
 
     Ok(())

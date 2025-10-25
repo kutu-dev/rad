@@ -5,19 +5,17 @@ use std::{
     path::PathBuf,
 };
 
-use crate::TMP_PATH;
 use crate::config::Config;
 use clap::{Arg, ArgMatches, Command, command, error};
-use cmd_lib::{run_cmd, run_fun};
+use duct::cmd;
 use map_self::MapSelfExt;
 use serde::Deserialize;
 use thiserror::Error;
 use tracing::{error, info, warn};
 
-const VM_PATH: &str = constcat::concat!(TMP_PATH, "vm/");
-
-const VM_DRIVE_PATH: &str = constcat::concat!(VM_PATH, "disk.qcow2");
-const VM_EFIVARS_PATH: &str = constcat::concat!(VM_PATH, "efivars.fd");
+const RELATIVE_VM_PATH: &str = "vm/";
+const RELATIVE_DRIVE_PATH: &str = constcat::concat!(RELATIVE_VM_PATH, "disk.qcow2");
+const RELATIVE_EFIVARS_PATH: &str = constcat::concat!(RELATIVE_VM_PATH, "efivars.fd");
 
 pub(crate) fn get_subcommand() -> Command {
     let run = Command::new("run").about("Run the virtual machine with the installer ISO mounted");
@@ -36,33 +34,38 @@ pub(crate) fn dispatch_command(matches: &ArgMatches, config: &Config) -> io::Res
     }
 
     if matches.subcommand_matches("clean").is_some() {
-        clean()?
+        clean(config)?
     }
 
     Ok(())
 }
 
 fn run(config: &Config) -> io::Result<()> {
+    let root_path = config.root_path();
+    fs::create_dir_all(crate::append_to_path(RELATIVE_VM_PATH, root_path))?;
+
     info!("Evaluating NixOS installer ISO");
-    let iso_path = PathBuf::from(
-        run_fun!(nixos-rebuild build-image --flake .#installer --image-variant iso-installer)?,
-    );
+    let iso_path = cmd! {
+        "nixos-rebuild",
+        "build-image",
+
+        "--flake",
+        format!("{}#installer", config.root_path().to_string_lossy()),
+
+        "--image-variant",
+        "iso-installer",
+    }
+    .read()?;
 
     info!(?iso_path, "NixOS installer ISO built and ready");
 
-    let drive_path = PathBuf::from(VM_DRIVE_PATH);
+    let drive_path = crate::append_to_path(RELATIVE_DRIVE_PATH, root_path);
     if !drive_path.is_file() {
         info!("The disk drive file is missing, creating a new one");
-
-        drive_path
-            .parent()
-            .expect("This path doesn't point to the root of the filesystem")
-            .map_self(fs::create_dir_all)?;
-
-        run_cmd!(qemu-img create -f qcow2 $VM_DRIVE_PATH 40G)?
+        cmd!("qemu-img", "create", "-f", "qcow2", &drive_path, "40G").run()?;
     }
 
-    let efivars_path = PathBuf::from(VM_EFIVARS_PATH);
+    let efivars_path = crate::append_to_path(RELATIVE_EFIVARS_PATH, root_path);
     if !efivars_path.is_file() {
         info!("The EFI vars file is missing, creating a new one");
 
@@ -73,30 +76,34 @@ fn run(config: &Config) -> io::Result<()> {
             .permissions()
             .map_self_mut(|x| x.set_readonly(false));
 
-        fs::set_permissions(VM_EFIVARS_PATH, permissions)?;
+        fs::set_permissions(&efivars_path, permissions)?;
     }
 
     info!("Spinning up the virtual machine, port 22 (SSH) available at 22220...");
 
     let uefi_code_path = &config.vm.ovmf.code_path;
-    run_cmd!(
-        "qemu-system-x86_64"
-        -enable-kvm
-        -m 4G
-        -net nic -net user,hostfwd=tcp::22220-:22
-        -cdrom $iso_path
-        -drive file=$VM_DRIVE_PATH
-        -drive if=pflash,format=raw,readonly=on,file=$uefi_code_path
-        -drive if=pflash,format=raw,file=$VM_EFIVARS_PATH
-    )?;
+    cmd! {
+        "qemu-system-x86_64",
+        "-enable-kvm",
+        "-m", "4G",
+        "-net", "nic", "-net", "user,hostfwd=tcp::22220-:22",
+        "-cdrom", iso_path,
+        "-drive", format!("file={}", drive_path.to_string_lossy()),
+        "-drive", format!("if=pflash,format=raw,readonly=on,file={}", uefi_code_path.to_string_lossy()),
+        "-drive", format!("if=pflash,format=raw,file={}", efivars_path.to_string_lossy())
+    }
+    .run()?;
 
     Ok(())
 }
 
-fn clean() -> io::Result<()> {
+fn clean(config: &Config) -> io::Result<()> {
     info!("Removing all virtual machine data");
 
-    if let Err(err) = fs::remove_dir_all(VM_PATH) {
+    let root_path = config.root_path();
+    let vm_path = crate::append_to_path(RELATIVE_VM_PATH, root_path);
+
+    if let Err(err) = fs::remove_dir_all(vm_path) {
         if let ErrorKind::NotFound = err.kind() {
             warn!("No virtual machine data found, no files where removed")
         } else {

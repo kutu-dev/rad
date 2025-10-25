@@ -1,7 +1,7 @@
-use std::io;
+use std::{fmt::format, fs, io};
 
 use clap::{ArgMatches, Command, arg, command, error};
-use cmd_lib::run_cmd;
+use duct::cmd;
 use map_self::MapSelfExt;
 use thiserror::Error;
 use tracing::{error, info, warn};
@@ -10,6 +10,9 @@ use crate::config::Config;
 
 const FACTER_REPORTS_DIRECTORY_RELATIVE_PATH: &str = "nixos/hosts/hardware/";
 const FACTER_REPORT_FILE_EXTENSION: &str = ".facter.json";
+
+const AGE_PRIVATE_KEY_FILENAME: &str = "key.age.priv";
+const RELATIVE_AGE_PRIVATE_KEY_PATH: &str = constcat::concat!("secrets/", AGE_PRIVATE_KEY_FILENAME);
 
 #[derive(Error, Debug)]
 pub(crate) enum InstallError {
@@ -56,14 +59,10 @@ pub(crate) fn dispatch_command(matches: &ArgMatches, config: &Config) -> Result<
         return Ok(());
     }
 
-    let repository_root_path = config
-        .loaded_from_path
-        .parent()
-        .expect("The config file is always stored inside a directory");
+    let flake_uri = config.root_path().to_string_lossy().to_string() + "#" + &machine.name;
 
-    let flake_uri = repository_root_path.to_string_lossy().to_string() + "#" + &machine.name;
-
-    let facter_file_path = repository_root_path
+    let facter_file_path = config
+        .root_path()
         .to_owned()
         .map_self_mut(|x| x.push(FACTER_REPORTS_DIRECTORY_RELATIVE_PATH))
         .map_self_mut(|x| x.push(machine.name.clone() + FACTER_REPORT_FILE_EXTENSION));
@@ -71,13 +70,34 @@ pub(crate) fn dispatch_command(matches: &ArgMatches, config: &Config) -> Result<
     let ssh_host = "root".to_string() + "@" + &machine.host;
     let ssh_port = machine.port;
 
-    run_cmd!(
-        "nixos-anywhere"
-        --flake $flake_uri
-        --generate-hardware-config nixos-facter $facter_file_path
-        --target-host $ssh_host
-        --ssh-port $ssh_port
-    )?;
+    let extra_files_path = cmd!("mktemp", "-d").read()?;
+
+    let extra_etc_files_path = format!("{extra_files_path}/etc");
+    let extra_age_private_key_path = format!("{extra_etc_files_path}/{AGE_PRIVATE_KEY_FILENAME}");
+
+    fs::create_dir_all(extra_etc_files_path)?;
+    fs::copy(RELATIVE_AGE_PRIVATE_KEY_PATH, extra_age_private_key_path)?;
+
+    cmd! {
+        "nixos-anywhere",
+
+        "--flake",
+        flake_uri,
+
+        "--generate-hardware-config",
+        "nixos-facter",
+        facter_file_path,
+
+        "--target-host",
+        ssh_host,
+
+        "--ssh-port",
+        ssh_port.to_string(),
+
+        "--extra-files",
+        extra_files_path
+    }
+    .run()?;
 
     Ok(())
 }

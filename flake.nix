@@ -1,4 +1,9 @@
 {
+  nixConfig = {
+    abort-on-warn = true;
+    extra-experimental-features = ["pipe-operators"];
+  };
+
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.05";
 

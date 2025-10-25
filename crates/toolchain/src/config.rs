@@ -1,4 +1,7 @@
-use std::{env, fs, io, path::PathBuf};
+use std::{
+    env, fs, io,
+    path::{Path, PathBuf},
+};
 
 use map_self::MapSelfExt;
 use serde::Deserialize;
@@ -79,5 +82,11 @@ impl Config {
         };
 
         Self::find_config_file_path(parent_dir_path.to_path_buf())
+    }
+
+    pub(crate) fn root_path(&self) -> &Path {
+        self.loaded_from_path
+            .parent()
+            .expect("The config file is always inside a directory")
     }
 }

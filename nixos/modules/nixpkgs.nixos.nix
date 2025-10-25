@@ -10,10 +10,7 @@ in {
   config = lib.mkIf cfg.enable {
     nixpkgs = {
       hostPlatform = "x86_64-linux";
-
-      config = {
-        allowUnfree = true;
-      };
+      config.allowUnfree = true;
     };
   };
 }
