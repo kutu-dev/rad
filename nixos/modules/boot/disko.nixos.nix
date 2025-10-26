@@ -6,7 +6,7 @@
   cfg = config.rad.boot._disko;
 in {
   options.rad.boot._disko = {
-    enable = lib.mkEnableOption "Enable the filesystem Disko (private module!)";
+    enable = lib.mkEnableOption "Enable the filesystem Disko NixOS module (private module!)";
 
     primaryDiskPath = lib.mkOption {
       type = lib.types.str;
@@ -26,7 +26,7 @@ in {
         type = "filesystem";
         format = "vfat";
         mountpoint = "/efi";
-        mountOptions = ["umask=0077"];
+        mountOptions = ["umask=0077" "noexec"];
       };
     };
 
@@ -44,7 +44,7 @@ in {
         type = "filesystem";
         format = "vfat";
         mountpoint = "/boot";
-        mountOptions = ["umask=0077"];
+        mountOptions = ["umask=0077" "noexec"];
       };
     };
 
@@ -64,6 +64,7 @@ in {
         mountOptions = [
           "compress=zstd:3"
           "noatime"
+          "noexec"
         ];
 
         mountpoint = "/";
@@ -82,6 +83,7 @@ in {
         mountOptions = [
           "compress=zstd:3"
           "noatime"
+          "noexec"
         ];
         mountpoint = "/var/log";
       };
@@ -90,6 +92,7 @@ in {
         mountOptions = [
           "compress=zstd:3"
           "noatime"
+          "noexec"
         ];
 
         mountpoint = "/persist";
@@ -102,19 +105,19 @@ in {
 
       content = {
         type = "gpt";
-        
+
         partitions = {
           inherit esp;
           inherit xbootldr;
           inherit swap;
 
           root = {
-            name = "ROOT";
+            name = "PRIMARY";
             size = "100%";
             type = "8304";
 
             content = {
-              name = "root-luks";
+              name = "primary-luks";
               type = "luks";
 
               settings.allowDiscards = true;
@@ -129,7 +132,7 @@ in {
 
               content = {
                 type = "btrfs";
-                extraArgs = ["-L" "root-btrfs" "-f"];
+                extraArgs = ["-L" "primary-btrfs" "-f"];
 
                 inherit subvolumes;
               };

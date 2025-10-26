@@ -11,28 +11,33 @@ in {
     ./disko.nixos.nix
     ./initrd.nixos.nix
     ./persistence.nixos.nix
+    ./blacklisted-kernel-modules.nixos.nix
+    ./kernel-parameters.nixos.nix
+    ./sysctl.nixos.nix
   ];
 
   options.rad.boot = {
-    enable = lib.mkEnableOption "Enable RAD NixOS booloader module (private module!)";
+    enable = lib.mkEnableOption "Enable RAD NixOS booloader module";
 
     primaryDiskPath = lib.mkOption {
       type = lib.types.str;
 
       example = "/dev/sda";
-      description = "Path to the primary drive on installation time (private module!)";
+      description = "Path to the primary drive on installation time";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    # Let's only allow enabling all this modules together as they depend on
-    # each other
+    rad.boot = {
+      _bootloader.enable = true;
+      _initrd.enable = true;
+      _persistence.enable = true;
+      _blacklistedKernelModules.enable = true;
+      _kernelParameters.enable = true;
+      _sysctl.enable = true;
 
-    rad.boot._bootloader.enable = true;
-    rad.boot._initrd.enable = true;
-    rad.boot._persistence.enable = true;
-
-    rad.boot._disko.enable = true;
-    rad.boot._disko.primaryDiskPath = cfg.primaryDiskPath;
+      _disko.enable = true;
+      _disko.primaryDiskPath = cfg.primaryDiskPath;
+    };
   };
 }

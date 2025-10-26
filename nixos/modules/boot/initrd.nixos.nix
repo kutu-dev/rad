@@ -13,7 +13,7 @@ in {
 
       postResumeCommands = lib.mkAfter ''
         mkdir -p /mnt
-        mount -o subvol=/ /dev/disk/by-label/root-btrfs /mnt
+        mount -o subvol=/ /dev/disk/by-label/primary-btrfs /mnt
 
         # NOTE: Deleting a btrfs subvolume is instantaneous,
         #       see `btrfs-subvolume(8)` man page:

@@ -9,5 +9,7 @@
     ./packages.nixos.nix
     ./users.nixos.nix
     ./secrets.nixos.nix
+    ./audit.nixos.nix
+    ./proc.nixos.nix
   ];
 }

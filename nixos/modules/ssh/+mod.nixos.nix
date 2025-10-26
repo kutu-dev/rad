@@ -28,6 +28,23 @@ in {
           else "no";
       };
 
+      # HACK: The init stage 2 tries to read the host private keys and fail
+      #       as the persistence binding are only available after user
+      #       creation happens.
+      #
+      #       See also <https://github.com/nix-community/impermanence/issues/192>.
+      hostKeys = [
+        {
+          type = "ed25519";
+          path = "/persist/etc/ssh/ssh_host_ed25519_key";
+        }
+        {
+          type = "rsa";
+          bits = 4096;
+          path = "/persist/etc/ssh/ssh_host_rsa_key";
+        }
+      ];
+
       extraConfig = builtins.readFile ./sshd.config;
     };
 

@@ -20,6 +20,7 @@ in {
 
         sops
         ssh-to-age
+        yq
       ];
     });
   });

@@ -28,10 +28,12 @@ pub(crate) fn get_subcommand() -> Command {
         .about("Install NixOS via connecting to a machine running the custom installer ISO")
         .arg_required_else_help(true)
         .arg(arg!(<MACHINE> "the machine where NixOS should be installed"))
-        .arg(arg!(--force))
+        .arg(arg!(--force "Force the installation on dangerous machines"))
 }
 
 pub(crate) fn dispatch_command(matches: &ArgMatches, config: &Config) -> Result<(), InstallError> {
+    let root_path = config.root_path();
+
     let machine_name = matches
         .get_one::<String>("MACHINE")
         .expect("This argument is required");
@@ -59,10 +61,9 @@ pub(crate) fn dispatch_command(matches: &ArgMatches, config: &Config) -> Result<
         return Ok(());
     }
 
-    let flake_uri = config.root_path().to_string_lossy().to_string() + "#" + &machine.name;
+    let flake_uri = root_path.to_string_lossy().to_string() + "#" + &machine.name;
 
-    let facter_file_path = config
-        .root_path()
+    let facter_file_path = root_path
         .to_owned()
         .map_self_mut(|x| x.push(FACTER_REPORTS_DIRECTORY_RELATIVE_PATH))
         .map_self_mut(|x| x.push(machine.name.clone() + FACTER_REPORT_FILE_EXTENSION));
@@ -70,13 +71,16 @@ pub(crate) fn dispatch_command(matches: &ArgMatches, config: &Config) -> Result<
     let ssh_host = "root".to_string() + "@" + &machine.host;
     let ssh_port = machine.port;
 
+    let age_private_key_path = crate::append_to_path(RELATIVE_AGE_PRIVATE_KEY_PATH, root_path);
+
     let extra_files_path = cmd!("mktemp", "-d").read()?;
 
-    let extra_etc_files_path = format!("{extra_files_path}/etc");
-    let extra_age_private_key_path = format!("{extra_etc_files_path}/{AGE_PRIVATE_KEY_FILENAME}");
+    let extra_files_etc_files_path = format!("{extra_files_path}/persist/etc");
+    let extra_files_age_private_key_path =
+        format!("{extra_files_etc_files_path}/{AGE_PRIVATE_KEY_FILENAME}");
 
-    fs::create_dir_all(extra_etc_files_path)?;
-    fs::copy(RELATIVE_AGE_PRIVATE_KEY_PATH, extra_age_private_key_path)?;
+    fs::create_dir_all(extra_files_etc_files_path)?;
+    fs::copy(age_private_key_path, extra_files_age_private_key_path)?;
 
     cmd! {
         "nixos-anywhere",
