@@ -1,0 +1,41 @@
+services:
+  gatus:
+    image: ghcr.io/twin/gatus:v5.30.0@sha256:bab5a31cb3cfde7fd9913a5ff97652883e4db08f3b429a62a7a188c746df4219
+    
+    user: 2000:2000
+
+    volumes:
+      - /etc/rad/c/gatus/config.yaml:/config/config.yaml:ro
+
+    environment:
+      - POSTGRES_DB=gatus
+      - POSTGRES_USER=gatus
+
+    labels:
+      - traefik.enable=true
+
+      - traefik.http.routers.gatus.rule=Host("gatus.localhost.dobon.dev")
+      - traefik.http.services.gatus.loadbalancer.server.port=8080
+
+      - compose2nix.settings.sops.secrets=gatus-postgres-password
+    
+    networks:
+      - traefik-into-gatus
+
+  postgres:
+    image: docker.io/library/postgres:18.0-alpine3.22@sha256:48c8ad3a7284b82be4482a52076d47d879fd6fb084a1cbfccbd551f9331b0e40
+    
+    user: 2000:2000
+    
+    volumes:
+      - /home/runner/c/gatus/postgresql:/var/lib/postgresql/data
+
+    environment:
+      - POSTGRES_DB=gatus
+      - POSTGRES_USER=gatus
+
+    labels:
+      - compose2nix.settings.sops.secrets=gatus-postgres-password
+
+networks:
+  traefik-into-gatus:

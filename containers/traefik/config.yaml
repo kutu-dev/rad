@@ -1,0 +1,45 @@
+entryPoints:
+  web:
+    address: :80
+
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+
+  websecure:
+    address: :443
+    http3: {}
+
+    http:
+      tls:
+        certresolver: letsEncrypt
+        domains:
+          - main: dobon.dev
+            sans:
+              - "*.dobon.dev"
+              - "*.p.dobon.dev"
+              - "*.localhost.dobon.dev"
+
+certificatesResolvers:
+  letsEncrypt:
+    acme:
+      email: the.kutu.dev@gmail.com
+      storage: /storage/acme.json
+      dnsChallenge:
+        provider: porkbun
+
+providers:
+  docker:
+    exposedByDefault: false
+
+api:
+  dashboard: true
+  disabledashboardad: true
+
+ping:
+  manualRouting: true
+
+log:
+  level: TRACE

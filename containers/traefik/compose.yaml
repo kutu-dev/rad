@@ -1,0 +1,39 @@
+services:
+  traefik:
+    image: docker.io/library/traefik:v3.5.3@sha256:d6be8725d21b45bdd84b93ea01438256e0e3c94aa8fa51834fe87f37cd5d4af8
+    
+    # Needs to be the root user to access the Docker socket
+    user: root:root
+
+    ports:
+      - "80:80"
+      - "443:443"
+
+    volumes:
+      - /etc/rad/c/traefik/config.yaml:/etc/traefik/traefik.yml:ro
+
+      - /home/runner/c/traefik:/storage
+      - /var/run/docker.sock:/var/run/docker.sock
+
+      - /run/secrets/traefik-porkbun-public-api-key:/public-api-key:ro
+      - /run/secrets/traefik-porkbun-secret-api-key:/secret-api-key:ro
+
+    environment:
+      - PORKBUN_API_KEY_FILE=/public-api-key
+      - PORKBUN_SECRET_API_KEY_FILE=/secret-api-key
+
+    labels:
+      - traefik.enable=true
+
+      - traefik.http.routers.traefikApi.rule=Host("traefik.localhost.dobon.dev") && !Path("/ping")
+      - traefik.http.routers.traefikApi.service=api@internal
+
+      - traefik.http.routers.traefikPing.rule=Host("traefik.localhost.dobon.dev") && Path("/ping")
+      - traefik.http.routers.traefikPing.service=ping@internal
+  
+    # HACK: There is a bug in `compose2nix` that makes impossible to define
+    #       networks multiple times without one of them overriding the other ones.
+    #
+    #       See <TODO, make a report>.
+    networks:
+      - traefik-into-gatus

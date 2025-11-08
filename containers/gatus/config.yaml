@@ -1,0 +1,18 @@
+ui:
+  header: RAD Network
+  description: Real-time monitoring of the health of the RAD Network endpoints 
+  default-sort-by: group
+
+storage:
+  type: postgres
+  path: "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}"
+  caching: true
+
+endpoints:
+  - name: Traefik API
+    group: core
+
+    url: "https://traefik.v.dobon.dev/ping"
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY] == OK"

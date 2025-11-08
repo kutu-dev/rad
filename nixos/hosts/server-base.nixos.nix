@@ -1,10 +1,15 @@
 {
   lib,
   config,
+  pkgs,
   ...
 }: let
   cfg = config.rad.hosts.server.base;
 in {
+  imports = [
+    ../_containers/+mod.nixos.nix
+  ];
+
   options.rad.hosts.server.base.enable = lib.mkEnableOption "Enable RAD NixOS server base host module";
 
   config = lib.mkIf cfg.enable {
@@ -15,6 +20,9 @@ in {
     rad.secrets.enable = true;
     rad.audit.enable = true;
     rad.proc.enable = true;
+    rad.etc.enable = true;
+
+    virtualisation.docker.package = pkgs.docker_25;
 
     rad.boot = {
       enable = true;

@@ -24,23 +24,19 @@ const RELATIVE_DECRYPTED_DATA_PATH: &str = "secrets/data.dec.yaml";
 const RELATIVE_ENCRYPTED_DATA_PATH: &str = "secrets/data.enc.yaml";
 
 pub(crate) fn get_subcommand() -> Command {
-    let refresh = Command::new("generate").about("Generate the public-private `age` key pair");
     let encrypt = Command::new("encrypt").about("Encrypt the data file");
     let decrypt = Command::new("decrypt").about("Decrypt the data file");
+    let generate = Command::new("generate").about("Generate the public-private `age` key pair");
 
     Command::new("secrets")
         .about("Handle the repository stored secret data")
         .arg_required_else_help(true)
-        .subcommand(refresh)
         .subcommand(encrypt)
         .subcommand(decrypt)
+        .subcommand(generate)
 }
 
 pub(crate) fn dispatch_command(matches: &ArgMatches, config: &Config) -> io::Result<()> {
-    if matches.subcommand_matches("generate").is_some() {
-        generate(config)?
-    }
-
     if matches.subcommand_matches("encrypt").is_some() {
         encrypt(config)?
     }
@@ -49,22 +45,26 @@ pub(crate) fn dispatch_command(matches: &ArgMatches, config: &Config) -> io::Res
         decrypt(config)?
     }
 
+    if matches.subcommand_matches("generate").is_some() {
+        generate(config)?
+    }
+
     Ok(())
 }
 
-struct Paths {
-    public_ssh_keys: PathBuf,
-    private_ssh_key: PathBuf,
+pub(crate) struct SecretsPaths {
+    pub(crate) public_ssh_keys: PathBuf,
+    pub(crate) private_ssh_key: PathBuf,
 
-    public_age_key: PathBuf,
-    private_age_key: PathBuf,
+    pub(crate) public_age_key: PathBuf,
+    pub(crate) private_age_key: PathBuf,
 
-    encrypted_data: PathBuf,
-    decrypted_data: PathBuf,
+    pub(crate) encrypted_data: PathBuf,
+    pub(crate) decrypted_data: PathBuf,
 }
 
-impl Paths {
-    fn new(config: &Config) -> Self {
+impl SecretsPaths {
+    pub fn new(config: &Config) -> Self {
         let root_path = config.root_path();
         let home_path = env::home_dir().expect("No HOME directory available");
 
@@ -88,8 +88,57 @@ impl Paths {
     }
 }
 
+pub(crate) fn encrypt(config: &Config) -> io::Result<()> {
+    let paths = SecretsPaths::new(config);
+
+    let age_public_key = fs::read_to_string(paths.public_age_key)?;
+
+    if paths.encrypted_data.is_file() {
+        info!("Data already encrypted, skipping SOPS invokation");
+        return Ok(());
+    }
+
+    cmd! {
+        "sops",
+        "encrypt",
+        "--age",
+        age_public_key,
+        "--output",
+        paths.encrypted_data,
+        &paths.decrypted_data
+    }
+    .run()?;
+
+    fs::remove_file(paths.decrypted_data)?;
+
+    Ok(())
+}
+
+pub(crate) fn decrypt(config: &Config) -> io::Result<()> {
+    let paths = SecretsPaths::new(config);
+
+    if paths.decrypted_data.is_file() {
+        info!("Data already decrypted, skipping SOPS invokation");
+        return Ok(());
+    }
+
+    cmd! {
+        "sops",
+        "decrypt",
+        "--output",
+        paths.decrypted_data,
+        &paths.encrypted_data
+    }
+    .env("SOPS_AGE_KEY_FILE", paths.private_age_key)
+    .run()?;
+
+    fs::remove_file(paths.encrypted_data)?;
+
+    Ok(())
+}
+
 fn generate(config: &Config) -> io::Result<()> {
-    let paths = Paths::new(config);
+    let paths = SecretsPaths::new(config);
 
     info!("Please provide the SSH private passphrase: ");
     let passphrase = rpassword::prompt_password("  SSH Passphrase: ")?;
@@ -117,45 +166,6 @@ fn generate(config: &Config) -> io::Result<()> {
     .run()?;
 
     info!("SSH to AGE conversion finished");
-
-    Ok(())
-}
-
-fn encrypt(config: &Config) -> io::Result<()> {
-    let paths = Paths::new(config);
-
-    let age_public_key = fs::read_to_string(paths.public_age_key)?;
-
-    cmd! {
-        "sops",
-        "encrypt",
-        "--age",
-        age_public_key,
-        "--output",
-        paths.encrypted_data,
-        &paths.decrypted_data
-    }
-    .run()?;
-
-    fs::remove_file(paths.decrypted_data)?;
-
-    Ok(())
-}
-
-fn decrypt(config: &Config) -> io::Result<()> {
-    let paths = Paths::new(config);
-
-    cmd! {
-        "sops",
-        "decrypt",
-        "--output",
-        paths.decrypted_data,
-        &paths.encrypted_data
-    }
-    .env("SOPS_AGE_KEY_FILE", paths.private_age_key)
-    .run()?;
-
-    fs::remove_file(paths.encrypted_data)?;
 
     Ok(())
 }

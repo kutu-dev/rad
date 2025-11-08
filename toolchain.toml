@@ -9,4 +9,4 @@ name = "dev"
 dangerous = false
 
 host = "localhost"
-port = 22220
+port = 2222

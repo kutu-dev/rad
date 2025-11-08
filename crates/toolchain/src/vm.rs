@@ -1,11 +1,13 @@
 use std::{
     cell::LazyCell,
-    env, fs,
+    env,
+    fmt::format,
+    fs,
     io::{self, ErrorKind},
     path::PathBuf,
 };
 
-use crate::config::Config;
+use crate::{config::Config, generate};
 use clap::{Arg, ArgMatches, Command, command, error};
 use duct::cmd;
 use map_self::MapSelfExt;
@@ -41,6 +43,8 @@ pub(crate) fn dispatch_command(matches: &ArgMatches, config: &Config) -> io::Res
 }
 
 fn run(config: &Config) -> io::Result<()> {
+    generate::generate_files(config)?;
+
     let root_path = config.root_path();
     fs::create_dir_all(crate::append_to_path(RELATIVE_VM_PATH, root_path))?;
 
@@ -79,15 +83,33 @@ fn run(config: &Config) -> io::Result<()> {
         fs::set_permissions(&efivars_path, permissions)?;
     }
 
-    info!("Spinning up the virtual machine, port 22 (SSH) available at 22220...");
+    info!(
+        "Spinning up the virtual machine, port 22 (SSH), 80 (HTTP) and 443 (HTTPS) available at 2222, 8080 and 8443 respectively..."
+    );
+
+    let ssh_port_binding = "hostfwd=tcp::2222-:22";
+
+    let http_port_binding = "hostfwd=tcp::8080-:80";
+
+    let https_tcp_port_binding = "hostfwd=tcp::8443-:443";
+    let https_udp_port_binding = "hostfwd=udp::8443-:443";
+
+    let network_config = format!(
+        "user,{ssh_port_binding},{http_port_binding},{https_tcp_port_binding},{https_udp_port_binding}"
+    );
 
     let uefi_code_path = &config.vm.ovmf.code_path;
     cmd! {
         "qemu-system-x86_64",
         "-enable-kvm",
+        
         "-m", "4G",
-        "-net", "nic", "-net", "user,hostfwd=tcp::22220-:22",
+        
+        "-net", "nic",
+        "-net", network_config,
+        
         "-cdrom", iso_path,
+        
         "-drive", format!("file={}", drive_path.to_string_lossy()),
         "-drive", format!("if=pflash,format=raw,readonly=on,file={}", uefi_code_path.to_string_lossy()),
         "-drive", format!("if=pflash,format=raw,file={}", efivars_path.to_string_lossy())

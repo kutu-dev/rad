@@ -6,7 +6,7 @@ use map_self::MapSelfExt;
 use thiserror::Error;
 use tracing::{error, info, warn};
 
-use crate::config::Config;
+use crate::{config::Config, generate};
 
 const FACTER_REPORTS_DIRECTORY_RELATIVE_PATH: &str = "nixos/hosts/hardware/";
 const FACTER_REPORT_FILE_EXTENSION: &str = ".facter.json";
@@ -32,6 +32,8 @@ pub(crate) fn get_subcommand() -> Command {
 }
 
 pub(crate) fn dispatch_command(matches: &ArgMatches, config: &Config) -> Result<(), InstallError> {
+    generate::generate_files(config)?;
+
     let root_path = config.root_path();
 
     let machine_name = matches
@@ -41,9 +43,7 @@ pub(crate) fn dispatch_command(matches: &ArgMatches, config: &Config) -> Result<
     let force = matches.get_flag("force");
 
     let machine = config
-        .machines
-        .iter()
-        .find(|x| x.name == *machine_name)
+        .get_machine_by_name(machine_name)
         .ok_or(InstallError::HostNotFound(machine_name.to_string()))?;
 
     if machine.dangerous {

@@ -15,6 +15,9 @@ in {
     #       secrets.
     sops.age.keyFile = "/persist/etc/key.age.priv";
 
-    sops.secrets.mainUserHashedPassword.neededForUsers = true;
+    sops.secrets.main-user-hashed-password.neededForUsers = true;
+
+    sops.secrets.traefik-porkbun-public-api-key = {};
+    sops.secrets.traefik-porkbun-secret-api-key = {};
   };
 }

@@ -89,4 +89,8 @@ impl Config {
             .parent()
             .expect("The config file is always inside a directory")
     }
+
+    pub(crate) fn get_machine_by_name(&self, name: &str) -> Option<&Machine> {
+        self.machines.iter().find(|x| x.name == *name)
+    }
 }

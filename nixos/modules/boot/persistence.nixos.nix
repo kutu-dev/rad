@@ -17,8 +17,12 @@ in {
       hideMounts = true;
 
       directories = [
+        "/home/runner/c"
+
         "/var/lib/nixos"
         "/var/lib/systemd/coredump"
+
+        "/var/lib/docker"
       ];
 
       files = [
