@@ -16,6 +16,8 @@ use thiserror::Error;
 use tracing::{error, info, warn};
 
 const RELATIVE_VM_PATH: &str = "vm/";
+
+const RELATIVE_INSTALLER_ISO_PATH: &str = constcat::concat!(RELATIVE_VM_PATH, "installer.iso");
 const RELATIVE_DRIVE_PATH: &str = constcat::concat!(RELATIVE_VM_PATH, "disk.qcow2");
 const RELATIVE_EFIVARS_PATH: &str = constcat::concat!(RELATIVE_VM_PATH, "efivars.fd");
 
@@ -48,20 +50,24 @@ fn run(config: &Config) -> io::Result<()> {
     let root_path = config.root_path();
     fs::create_dir_all(crate::append_to_path(RELATIVE_VM_PATH, root_path))?;
 
-    info!("Evaluating NixOS installer ISO");
-    let iso_path = cmd! {
-        "nixos-rebuild",
-        "build-image",
+    let iso_path = crate::append_to_path(RELATIVE_INSTALLER_ISO_PATH, root_path);
+    if !iso_path.is_file() {
+        info!("The installer ISO file is missing, evaluating a new one");
+        
+        let nix_store_iso_path = cmd! {
+            "nixos-rebuild",
+            "build-image",
 
-        "--flake",
-        format!("{}#installer", config.root_path().to_string_lossy()),
+            "--flake",
+            format!("{}#installer", config.root_path().to_string_lossy()),
 
-        "--image-variant",
-        "iso-installer",
+            "--image-variant",
+            "iso-installer",
+        }
+        .read()?;
+
+        fs::copy(nix_store_iso_path, &iso_path)?;
     }
-    .read()?;
-
-    info!(?iso_path, "NixOS installer ISO built and ready");
 
     let drive_path = crate::append_to_path(RELATIVE_DRIVE_PATH, root_path);
     if !drive_path.is_file() {

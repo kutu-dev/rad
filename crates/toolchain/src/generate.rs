@@ -6,7 +6,11 @@ use std::{
     vec,
 };
 
-use clap::{ArgMatches, Command, arg, builder::Str};
+use clap::{
+    ArgMatches, Command, arg,
+    builder::{OsStr, Str},
+    error::Result,
+};
 use constcat::concat;
 use duct::cmd;
 use map_self::MapSelfExt;
@@ -18,10 +22,10 @@ use crate::{
     secrets::{self, SecretsPaths},
 };
 
-const COMPOSE_FILE_SUFFIX: &str = ".compose.yaml";
+const COMPOSE_FILE_NAME: &str = "compose.yaml";
 const NIXOS_MODULE_FILE_SUFFIX: &str = ".nixos.nix";
 
-const NIXOS_MODULE_DIR_RELATIVE_PATH: &str = "nixos/_containers/";
+const NIXOS_MODULE_DIR_RELATIVE_PATH: &str = "nixos/modules/containers/";
 
 const NIXOS_MODULE_FILE_RELATIVE_PATH: &str = concat!(
     NIXOS_MODULE_DIR_RELATIVE_PATH,
@@ -29,89 +33,51 @@ const NIXOS_MODULE_FILE_RELATIVE_PATH: &str = concat!(
     NIXOS_MODULE_FILE_SUFFIX
 );
 
-const COMPOSE2NIX_OUTPUT_RELATIVE_PATH: &str = concat!(
-    NIXOS_MODULE_DIR_RELATIVE_PATH,
-    "compose2nix",
-    NIXOS_MODULE_FILE_SUFFIX
-);
-
 const CONTAINERS_DIR_RELATIVE_PATH: &str = "containers";
+
+const COMPOSE_2_NIX_OPTION_PREFIX: &str = "rad.containers";
 
 pub(crate) fn generate_files(config: &Config) -> io::Result<()> {
     info!("Generating NixOS module for Compose containers");
     let root_path = config.root_path();
+    let nixos_module_dir_path = crate::append_to_path(NIXOS_MODULE_DIR_RELATIVE_PATH, root_path);
 
-    fs::create_dir_all(crate::append_to_path(
-        NIXOS_MODULE_DIR_RELATIVE_PATH,
-        root_path,
-    ))?;
+    let compose_paths = get_compose_paths(root_path)?;
 
-    let mut compose_paths_with_commas = String::new();
-    let mut sidecar_nixos_modules = vec![];
+    fs::create_dir_all(nixos_module_dir_path)?;
+    secrets::encrypt(config)?;
+
+    create_module_file(&compose_paths, root_path)?;
+    generate_compose_2_nix_files(&compose_paths, root_path, config)?;
+
+    Ok(())
+}
+
+fn get_compose_paths(root_path: &Path) -> io::Result<Vec<PathBuf>> {
+    let mut compose_paths = vec![];
 
     for entry in fs::read_dir(crate::append_to_path(
         CONTAINERS_DIR_RELATIVE_PATH,
         root_path,
     ))? {
         let entry = entry?;
-        let container_name = entry.file_name().to_string_lossy().to_string();
-
         if !entry.file_type()?.is_dir() {
             warn!(
                 file_name = ?entry.file_name(),
-                "Found a file with the containers directories"
+                "Found a file in the containers directories"
             );
 
             continue;
         }
 
-        sidecar_nixos_modules.push(
-            entry
-                .path()
-                .map_self_mut(|x| x.push(container_name.clone() + NIXOS_MODULE_FILE_SUFFIX)),
-        );
-
-        let compose_path = entry
-            .path()
-            .map_self_mut(|x| x.push(container_name + COMPOSE_FILE_SUFFIX))
-            .to_string_lossy()
-            .to_string()
-            .map_self(|x| x + ",");
-
-        compose_paths_with_commas += &compose_path;
+        let compose_path = entry.path().map_self_mut(|x| x.push(COMPOSE_FILE_NAME));
+        compose_paths.push(compose_path);
     }
 
-    let paths = SecretsPaths::new(config);
-    secrets::encrypt(config)?;
-
-    // The last character is always going to be a invalid trailing comma (`,`)
-    compose_paths_with_commas.pop();
-
-    cmd! {
-        "compose2nix",
-
-        "-project=rad",
-
-        "-runtime",
-        "docker",
-
-        "--sops_file",
-        paths.encrypted_data,
-
-        "-inputs",
-        compose_paths_with_commas,
-
-        "-output",
-        crate::append_to_path(COMPOSE2NIX_OUTPUT_RELATIVE_PATH, root_path)
-    }
-    .run()?;
-
-    create_module_file(root_path, sidecar_nixos_modules)?;
-
-    Ok(())
+    Ok(compose_paths)
 }
 
-fn create_module_file(root_path: &Path, sidecar_nixos_modules: Vec<PathBuf>) -> io::Result<()> {
+fn create_module_file(compose_paths: &[PathBuf], root_path: &Path) -> io::Result<()> {
     let mut module_file = OpenOptions::new()
         .write(true)
         .create(true)
@@ -121,30 +87,79 @@ fn create_module_file(root_path: &Path, sidecar_nixos_modules: Vec<PathBuf>) -> 
             root_path,
         ))?;
 
-    let sidecar_nixos_modules = sidecar_nixos_modules
+    let containers_modules_paths = compose_paths
         .iter()
-        .map(|path| {
-            path.strip_prefix(root_path)
-                .expect("The sidecar files should always be subpaths of the root path")
-                .to_string_lossy()
-                .to_string()
-        })
-        .fold(String::new(), |acc, x| acc + "../../" + &x + "\n");
+        .filter_map(|path| path.parent()?.file_name())
+        .map(|name| name.to_string_lossy().to_string())
+        .fold(String::new(), |acc, x| {
+            acc + "./" + &x + NIXOS_MODULE_FILE_SUFFIX + "\n"
+        });
 
     writeln!(
         module_file,
         "
         # MACHINE GENERATE FILE, DO NOT EDIT!
         #
-        # Generate it again running: `toolchain generate`
+        # Regenerate it by running: `toolchain generate`
 
         {{...}}: {{
             imports = [
-                ./compose2nix.nixos.nix
-                {sidecar_nixos_modules}
+                {containers_modules_paths}
             ];
         }}"
     )?;
+
+    Ok(())
+}
+
+fn generate_compose_2_nix_files(
+    compose_paths: &[PathBuf],
+    root_path: &Path,
+    config: &Config,
+) -> io::Result<()> {
+    let paths = SecretsPaths::new(config);
+
+    for compose_path in compose_paths {
+        let container_name = compose_path
+            .parent()
+            .expect("The compose files should always be inside a directory")
+            .file_name()
+            .expect("The path should exist")
+            .to_string_lossy()
+            .to_string();
+
+        let nixos_module_path = crate::append_to_path(NIXOS_MODULE_DIR_RELATIVE_PATH, root_path)
+            .map_self_mut(|x| x.push(container_name.clone() + NIXOS_MODULE_FILE_SUFFIX));
+
+        cmd! {
+            "compose2nix",
+
+            "-project",
+            &container_name,
+
+            "-runtime",
+            "docker",
+
+            "--sops_file",
+            &paths.encrypted_data,
+
+            "-enable_option=true",
+            "-option_prefix",
+            COMPOSE_2_NIX_OPTION_PREFIX,
+
+            "-use_upheld_by=true",
+            "-warnings_as_errors=true",
+
+            "-write_nix_setup=false",
+
+            "-inputs",
+            compose_path,
+
+            "-output",
+            nixos_module_path
+        }
+        .run()?;
+    }
 
     Ok(())
 }

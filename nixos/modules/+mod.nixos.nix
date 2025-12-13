@@ -1,9 +1,11 @@
 {...}: {
   imports = [
-    ./ssh/+mod.nixos.nix
     ./boot/+mod.nixos.nix
+    ./containers/+mod.nixos.nix
+    ./ssh/+mod.nixos.nix
 
     ./audit.nixos.nix
+    ./docker.nixos.nix
     ./etc.nixos.nix
     ./nixpkgs.nixos.nix
     ./nix-daemon.nixos.nix

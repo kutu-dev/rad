@@ -1,11 +1,11 @@
 # TODO
 - Improve toolchain
-  - https://github.com/aksiksi/compose2nix/pull/80
-  - Split in multiple files to avoid name collisions `rad-*` project name
-  - Avoid recreating the ISO if the VM is already set
   - `foo.sh`
 
-- Report `compose2nix` networks merge bug
+- Change `root` home to `/home/root`?
+- Preserve `/home/root/c` or `/root/c`
+- Move `/home/runner/c/traefik` to `/home/root/c/traefik`
+
 - Custom icon for RAD
 
 - VPN

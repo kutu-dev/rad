@@ -19,5 +19,7 @@ in {
 
     sops.secrets.traefik-porkbun-public-api-key = {};
     sops.secrets.traefik-porkbun-secret-api-key = {};
+
+    sops.secrets.gatus-postgres-password = {};
   };
 }

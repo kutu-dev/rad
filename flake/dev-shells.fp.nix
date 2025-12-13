@@ -26,6 +26,7 @@ in {
           sops
           ssh-to-age
           yq
+          tokei
         ]
         ++ [
           inputs'.compose2nix.packages.default
